@@ -1,0 +1,332 @@
+from kivy.app import App
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.button import Button
+from kivy.uix.label import Label
+from kivy.uix.scrollview import ScrollView
+from kivy.uix.textinput import TextInput
+from kivy.uix.tabbedpanel import TabbedPanel, TabbedPanelItem
+from kivy.core.window import Window
+from kivy.utils import get_color_from_hex
+import re
+
+Window.clearcolor = get_color_from_hex('#1a1a2e')
+
+class SecurityChatbot:
+    def __init__(self):
+        self.responses = {
+            'malware': 'Malware is malicious software designed to harm your device. Common types include viruses, trojans, spyware, and ransomware. Always download apps from official stores and keep your device updated.',
+            'phishing': 'Phishing attacks trick you into sharing sensitive info. Watch for suspicious links, verify sender identities, and never share passwords via email or text messages.',
+            'permissions': 'App permissions control what data apps can access. Be cautious of apps requesting unnecessary permissions like camera access for a calculator app. Review permissions in Settings > Apps.',
+            'update': 'Keep your Android OS and apps updated. Updates often include security patches that fix vulnerabilities. Enable automatic updates in Google Play Store settings.',
+            'antivirus': 'Android has built-in Google Play Protect. Additional antivirus apps can provide extra protection, but choose reputable ones like Bitdefender, Norton, or Kaspersky.',
+            'wifi': 'Avoid public WiFi for sensitive transactions. Use a VPN for encryption. Disable auto-connect to WiFi networks and forget networks you no longer use.',
+            'password': 'Use strong, unique passwords for each account. Consider a password manager. Enable biometric authentication (fingerprint/face unlock) when available.',
+            'backup': 'Regular backups protect your data. Use Google Drive backup or external storage. This helps recover data if your device is compromised or lost.',
+            'suspicious': 'Signs of infection: battery drain, slow performance, unexpected data usage, unknown apps, pop-up ads, or apps crashing frequently.',
+            'safe': 'Stay safe by: downloading from official stores only, reading app reviews, checking permissions, avoiding suspicious links, using 2FA, and keeping software updated.'
+        }
+        
+        self.threat_keywords = {
+            'high': ['stolen', 'hacked', 'virus', 'infected', 'ransomware', 'trojan'],
+            'medium': ['suspicious', 'slow', 'battery drain', 'pop-up', 'unknown app'],
+            'low': ['update', 'permission', 'review']
+        }
+    
+    def get_response(self, user_input):
+        user_input = user_input.lower()
+        
+        # Check for threat level
+        threat_level = self.assess_threat(user_input)
+        if threat_level:
+            return threat_level
+        
+        # Match keywords to responses
+        for keyword, response in self.responses.items():
+            if keyword in user_input:
+                return response
+        
+        # Default response with suggestions
+        return "I can help you with: malware info, phishing protection, app permissions, security updates, antivirus recommendations, WiFi safety, password security, backups, and identifying suspicious activity. What would you like to know?"
+    
+    def assess_threat(self, text):
+        if any(word in text for word in self.threat_keywords['high']):
+            return "⚠️ HIGH THREAT DETECTED!\n\n1. Disconnect from internet immediately\n2. Don't enter any passwords\n3. Run a full device scan\n4. Consider factory reset if severely compromised\n5. Change passwords from a secure device\n6. Contact your bank if financial data may be compromised"
+        elif any(word in text for word in self.threat_keywords['medium']):
+            return "⚡ MEDIUM THREAT ALERT\n\n1. Check recently installed apps\n2. Review app permissions\n3. Clear cache and data for suspicious apps\n4. Run Google Play Protect scan\n5. Monitor data and battery usage\n6. Uninstall unfamiliar apps"
+        return None
+
+
+class ChatInterface(BoxLayout):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.orientation = 'vertical'
+        self.padding = 10
+        self.spacing = 10
+        self.chatbot = SecurityChatbot()
+        
+        # Chat history
+        self.scroll = ScrollView(size_hint=(1, 0.7))
+        self.chat_layout = BoxLayout(orientation='vertical', size_hint_y=None, spacing=5, padding=5)
+        self.chat_layout.bind(minimum_height=self.chat_layout.setter('height'))
+        self.scroll.add_widget(self.chat_layout)
+        self.add_widget(self.scroll)
+        
+        # Welcome message
+        self.add_message("🤖 Security Bot: Hello! I'm your Android security assistant. Ask me about malware, phishing, permissions, or any security concerns.", 'bot')
+        
+        # Input area
+        input_box = BoxLayout(size_hint=(1, 0.15), spacing=10)
+        self.text_input = TextInput(
+            hint_text='Type your security question...',
+            multiline=False,
+            size_hint=(0.8, 1),
+            background_color=get_color_from_hex('#16213e'),
+            foreground_color=(1, 1, 1, 1)
+        )
+        self.text_input.bind(on_text_validate=self.send_message)
+        
+        send_btn = Button(
+            text='Send',
+            size_hint=(0.2, 1),
+            background_color=get_color_from_hex('#0f3460'),
+            background_normal=''
+        )
+        send_btn.bind(on_press=self.send_message)
+        
+        input_box.add_widget(self.text_input)
+        input_box.add_widget(send_btn)
+        self.add_widget(input_box)
+        
+        # Quick action buttons
+        quick_actions = BoxLayout(size_hint=(1, 0.15), spacing=5)
+        actions = ['Malware Info', 'Safe Browsing', 'Check Permissions', 'Update Guide']
+        for action in actions:
+            btn = Button(
+                text=action,
+                size_hint=(0.25, 1),
+                background_color=get_color_from_hex('#e94560'),
+                background_normal='',
+                font_size='11sp'
+            )
+            btn.bind(on_press=lambda x, a=action: self.quick_action(a))
+            quick_actions.add_widget(btn)
+        self.add_widget(quick_actions)
+    
+    def add_message(self, text, sender):
+        color = get_color_from_hex('#0f3460') if sender == 'user' else get_color_from_hex('#16213e')
+        msg = Label(
+            text=text,
+            size_hint_y=None,
+            height=40,
+            color=(1, 1, 1, 1),
+            padding=(10, 10),
+            text_size=(Window.width - 40, None),
+            halign='left',
+            valign='top'
+        )
+        msg.bind(texture_size=lambda instance, value: setattr(instance, 'height', value[1] + 20))
+        
+        msg_container = BoxLayout(size_hint_y=None, height=msg.height)
+        msg_container.add_widget(msg)
+        
+        self.chat_layout.add_widget(msg_container)
+        self.scroll.scroll_y = 0
+    
+    def send_message(self, instance):
+        user_text = self.text_input.text.strip()
+        if user_text:
+            self.add_message(f"👤 You: {user_text}", 'user')
+            response = self.chatbot.get_response(user_text)
+            self.add_message(f"🤖 Security Bot: {response}", 'bot')
+            self.text_input.text = ''
+    
+    def quick_action(self, action):
+        action_map = {
+            'Malware Info': 'Tell me about malware',
+            'Safe Browsing': 'How to browse safely',
+            'Check Permissions': 'How to check app permissions',
+            'Update Guide': 'How to update my device'
+        }
+        self.text_input.text = action_map.get(action, action)
+        self.send_message(None)
+
+
+class ThreatIndicators(ScrollView):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        layout = BoxLayout(orientation='vertical', size_hint_y=None, spacing=15, padding=15)
+        layout.bind(minimum_height=layout.setter('height'))
+        
+        threats = [
+            {
+                'title': '🔴 CRITICAL THREATS',
+                'indicators': [
+                    '• Unauthorized financial transactions',
+                    '• Device locked with ransom demand',
+                    '• Contacts receiving spam from your device',
+                    '• Apps installed without your knowledge',
+                    '• Disabled security features',
+                    '• Root access detected unexpectedly'
+                ],
+                'color': '#ff0000'
+            },
+            {
+                'title': '🟠 HIGH THREATS',
+                'indicators': [
+                    '• Extreme battery drain',
+                    '• Overheating without heavy use',
+                    '• Unexplained data usage spikes',
+                    '• Pop-up ads when not using browser',
+                    '• Apps crashing frequently',
+                    '• Slow device performance'
+                ],
+                'color': '#ff6b00'
+            },
+            {
+                'title': '🟡 MEDIUM THREATS',
+                'indicators': [
+                    '• Unknown apps in app drawer',
+                    '• Excessive permission requests',
+                    '• Redirected web searches',
+                    '• Suspicious notifications',
+                    '• Changed device settings',
+                    '• New browser homepage/search engine'
+                ],
+                'color': '#ffa500'
+            },
+            {
+                'title': '🟢 PREVENTIVE MEASURES',
+                'indicators': [
+                    '• Install apps from Google Play only',
+                    '• Keep Android OS updated',
+                    '• Review app permissions regularly',
+                    '• Use Google Play Protect',
+                    '• Enable 2-factor authentication',
+                    '• Avoid clicking suspicious links'
+                ],
+                'color': '#00ff00'
+            }
+        ]
+        
+        for threat in threats:
+            # Title
+            title = Label(
+                text=threat['title'],
+                size_hint_y=None,
+                height=40,
+                font_size='18sp',
+                bold=True,
+                color=get_color_from_hex(threat['color'])
+            )
+            layout.add_widget(title)
+            
+            # Indicators
+            for indicator in threat['indicators']:
+                ind_label = Label(
+                    text=indicator,
+                    size_hint_y=None,
+                    height=30,
+                    text_size=(Window.width - 50, None),
+                    halign='left',
+                    valign='top',
+                    color=(1, 1, 1, 1)
+                )
+                layout.add_widget(ind_label)
+            
+            # Separator
+            layout.add_widget(Label(size_hint_y=None, height=10))
+        
+        self.add_widget(layout)
+
+
+class SecurityTips(ScrollView):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        layout = BoxLayout(orientation='vertical', size_hint_y=None, spacing=15, padding=15)
+        layout.bind(minimum_height=layout.setter('height'))
+        
+        tips = [
+            {
+                'title': '📱 APP SECURITY',
+                'content': '1. Download only from Google Play Store\n2. Read reviews before installing\n3. Check developer information\n4. Review required permissions\n5. Uninstall unused apps\n6. Keep apps updated'
+            },
+            {
+                'title': '🔒 DEVICE PROTECTION',
+                'content': '1. Use strong screen lock (PIN/Pattern/Biometric)\n2. Enable Find My Device\n3. Encrypt your device\n4. Disable unknown sources\n5. Regular security updates\n6. Use secure lock screen notifications'
+            },
+            {
+                'title': '🌐 NETWORK SAFETY',
+                'content': '1. Avoid public WiFi for sensitive tasks\n2. Use VPN on untrusted networks\n3. Disable auto-connect WiFi\n4. Turn off Bluetooth when not needed\n5. Use HTTPS websites only\n6. Enable firewall if rooted'
+            },
+            {
+                'title': '💾 DATA PROTECTION',
+                'content': '1. Regular backups to cloud/external storage\n2. Use encryption for sensitive files\n3. Clear app cache periodically\n4. Review app data usage\n5. Secure delete sensitive data\n6. Use secure messaging apps'
+            },
+            {
+                'title': '👤 ACCOUNT SECURITY',
+                'content': '1. Strong unique passwords for each account\n2. Enable 2-factor authentication\n3. Use password manager\n4. Review account activity regularly\n5. Logout from unused sessions\n6. Be cautious of phishing attempts'
+            },
+            {
+                'title': '🛡️ BEST PRACTICES',
+                'content': '1. Think before clicking links\n2. Verify app permissions match functionality\n3. Read privacy policies\n4. Monitor battery and data usage\n5. Use Google Play Protect\n6. Stay informed about latest threats'
+            }
+        ]
+        
+        for tip in tips:
+            # Title
+            title = Label(
+                text=tip['title'],
+                size_hint_y=None,
+                height=40,
+                font_size='18sp',
+                bold=True,
+                color=get_color_from_hex('#e94560')
+            )
+            layout.add_widget(title)
+            
+            # Content
+            content = Label(
+                text=tip['content'],
+                size_hint_y=None,
+                text_size=(Window.width - 50, None),
+                halign='left',
+                valign='top',
+                color=(1, 1, 1, 1),
+                padding=(10, 10)
+            )
+            content.bind(texture_size=lambda instance, value: setattr(instance, 'height', value[1] + 20))
+            layout.add_widget(content)
+            
+            # Separator
+            layout.add_widget(Label(size_hint_y=None, height=10))
+        
+        self.add_widget(layout)
+
+
+class SecurityApp(App):
+    def build(self):
+        # Create tabbed panel
+        tab_panel = TabbedPanel(do_default_tab=False)
+        tab_panel.background_color = get_color_from_hex('#0f3460')
+        tab_panel.tab_width = Window.width / 3
+        
+        # Chat tab
+        chat_tab = TabbedPanelItem(text='💬 Chatbot')
+        chat_tab.add_widget(ChatInterface())
+        tab_panel.add_widget(chat_tab)
+        
+        # Threats tab
+        threats_tab = TabbedPanelItem(text='⚠️ Threats')
+        threats_tab.add_widget(ThreatIndicators())
+        tab_panel.add_widget(threats_tab)
+        
+        # Tips tab
+        tips_tab = TabbedPanelItem(text='🛡️ Tips')
+        tips_tab.add_widget(SecurityTips())
+        tab_panel.add_widget(tips_tab)
+        
+        return tab_panel
+
+
+if __name__ == '__main__':
+    SecurityApp().run()
